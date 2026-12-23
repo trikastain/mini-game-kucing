@@ -157,6 +157,8 @@
   const floaters = [];
   const stars = [];
   const tufts = [];
+  const clouds = [];
+  const motes = [];
 
   let state = "start";
   let score = 0;
@@ -188,6 +190,23 @@
   }
   for (let i = 0; i < 24; i++) {
     tufts.push({ x: Math.floor(Math.random() * W), h: 3 + Math.floor(Math.random() * 5) });
+  }
+  for (let i = 0; i < 5; i++) {
+    clouds.push({
+      x: Math.floor(Math.random() * W),
+      y: 40 + Math.floor(Math.random() * 120),
+      s: 1 + Math.floor(Math.random() * 2),
+      speed: 0.8 + Math.random() * 1.2
+    });
+  }
+  for (let i = 0; i < 18; i++) {
+    motes.push({
+      x: Math.floor(Math.random() * W),
+      y: Math.floor(Math.random() * GROUND_Y),
+      r: Math.random() < 0.3 ? 2 : 1,
+      speed: 4 + Math.random() * 8,
+      phase: Math.random() * Math.PI * 2
+    });
   }
 
   function updateHud() {
@@ -513,14 +532,40 @@
 
     ctx.fillStyle = L.star;
     for (let i = 0; i < stars.length; i++) {
+      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 1.8 + i * 1.7));
+      ctx.globalAlpha = tw;
       ctx.fillRect(stars[i].x, stars[i].y, stars[i].s, stars[i].s);
     }
+    ctx.globalAlpha = 1;
 
+    ctx.fillStyle = "rgba(247, 231, 198, 0.10)";
+    ctx.fillRect(244, 12, 46, 46);
     ctx.fillStyle = "#f7e7c6";
     ctx.fillRect(256, 24, 22, 22);
     ctx.fillStyle = "#e8d8b8";
     ctx.fillRect(262, 30, 6, 6);
     ctx.fillRect(270, 40, 4, 4);
+
+    for (let i = 0; i < clouds.length; i++) {
+      const c = clouds[i];
+      let cx = c.x + time * c.speed;
+      if (cx > W + 60) cx -= W + 120;
+      const cy = c.y;
+      ctx.fillStyle = "rgba(245, 230, 220, 0.10)";
+      ctx.fillRect(cx, cy, 40 * c.s, 10 * c.s);
+      ctx.fillRect(cx + 8 * c.s, cy - 8 * c.s, 24 * c.s, 10 * c.s);
+      ctx.fillRect(cx - 6 * c.s, cy + 2 * c.s, 52 * c.s, 8 * c.s);
+    }
+
+    for (let i = 0; i < motes.length; i++) {
+      const m = motes[i];
+      const y = ((m.y - time * m.speed) % GROUND_Y + GROUND_Y) % GROUND_Y;
+      const x = m.x + Math.round(Math.sin(time * 0.8 + m.phase) * 2);
+      ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(time * 2 + m.phase));
+      ctx.fillStyle = "#ffe9b0";
+      ctx.fillRect(x, y, m.r, m.r);
+    }
+    ctx.globalAlpha = 1;
 
     ctx.fillStyle = L.ground;
     ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
@@ -528,7 +573,7 @@
     ctx.fillRect(0, GROUND_Y, W, 3);
     ctx.fillStyle = L.tuft;
     for (let i = 0; i < tufts.length; i++) {
-      ctx.fillRect(tufts[i].x, GROUND_Y - tufts[i].h, 2, tufts[i].h);
+      ctx.fillRect(tufts[i].x + Math.round(Math.sin(time * 1.6 + i) * 1), GROUND_Y - tufts[i].h, 2, tufts[i].h);
     }
 
     for (let i = 0; i < fish.length; i++) drawFish(fish[i]);
