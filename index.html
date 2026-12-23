@@ -39,7 +39,7 @@
     letter-spacing: 1px;
     min-height: 18px;
   }
-  #fs {
+  #fs, #settingsBtn {
     background: #2b2b3a;
     color: #f5e6d0;
     border: 1px solid #444;
@@ -48,21 +48,73 @@
     font: inherit;
     font-size: 12px;
   }
+  #controls { display: flex; gap: 8px; }
+  #settings {
+    position: fixed;
+    inset: 0;
+    background: rgba(12, 12, 20, 0.94);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+  #settings.hidden { display: none; }
+  #settings .panel {
+    width: min(320px, 86vw);
+    background: #23233a;
+    border: 1px solid #3a3a4a;
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #settings h2 { margin: 0 0 4px; font-size: 16px; }
+  #settings .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+  }
+  #settings .row button, #closeSettings {
+    background: #33334a;
+    color: #f5e6d0;
+    border: 1px solid #4a4a60;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font: inherit;
+    font-size: 13px;
+  }
+  #closeSettings { margin-top: 4px; }
 </style>
 </head>
 <body>
 <div id="wrap">
   <canvas id="game" width="320" height="320"></canvas>
   <div id="hud">Skor: 0   Best: 0</div>
-  <button id="fs" type="button">Layar penuh</button>
+  <div id="controls">
+    <button id="fs" type="button">Layar penuh</button>
+    <button id="settingsBtn" type="button">Setelan</button>
+  </div>
+  <div id="settings" class="hidden" role="dialog" aria-label="Setelan game">
+    <div class="panel">
+      <h2>Setelan</h2>
+      <div class="row"><span>Suara</span><button id="setSound" type="button">On</button></div>
+      <div class="row"><span>Kecepatan</span><button id="setSpeed" type="button">Sedang</button></div>
+      <div class="row"><span>Layar penuh</span><button id="setFull" type="button">Off</button></div>
+      <div class="row"><span>Skor terbaik</span><button id="setBest" type="button">Hapus</button></div>
+      <button id="closeSettings" type="button">Tutup</button>
+    </div>
+  </div>
 </div>
 <script>
 (function () {
   "use strict";
 
   const W = 320;
-  const H = 320;
-  const GROUND_Y = 288;
+  const H = 480;
+  const GROUND_Y = 448;
   const TARGET = 25;
 
   const canvas = document.getElementById("game");
@@ -72,7 +124,7 @@
 
   function resize() {
     const pad = 16;
-    const hudSpace = 76;
+    const hudSpace = 100;
     const fit = Math.min(
       (window.innerWidth - pad * 2) / W,
       (window.innerHeight - hudSpace) / H,
@@ -90,7 +142,7 @@
   if (window.visualViewport) window.visualViewport.addEventListener("resize", resize);
   resize();
 
-  const cat = { x: W / 2 - 23, y: 236, w: 46, h: 42 };
+  const cat = { x: W / 2 - 23, y: 400, w: 46, h: 42 };
   const fish = [];
   const particles = [];
   const floaters = [];
@@ -130,7 +182,7 @@
 
   function reset() {
     cat.x = W / 2 - 23;
-    cat.y = 236;
+    cat.y = 400;
     fish.length = 0;
     particles.length = 0;
     floaters.length = 0;
@@ -164,7 +216,7 @@
       scale: scale,
       w: Math.round(16 * scale),
       h: Math.round(10 * scale),
-      vy: 60 + Math.random() * 40 + Math.min(score, 80) * 2,
+      vy: (60 + Math.random() * 40 + Math.min(score, 80) * 2) * speedMul,
       points: points,
       color: color,
       tail: tail
@@ -237,7 +289,8 @@
     cat.x = Math.max(0, Math.min(W - cat.w, cat.x));
 
     spawnTimer += dt;
-    const interval = Math.max(0.3, 0.9 - score * 0.01);
+    const base = settings.difficulty === "easy" ? 0.6 : settings.difficulty === "hard" ? 0.28 : 0.4;
+    const interval = Math.max(base, 0.9 - score * 0.01);
     if (spawnTimer >= interval) {
       spawnTimer = 0;
       spawnFish();
@@ -413,34 +466,35 @@
 
     if (state === "start") {
       ctx.fillStyle = "rgba(12, 12, 20, 0.78)";
-      ctx.fillRect(0, 92, W, 140);
+      ctx.fillRect(0, 168, W, 150);
       ctx.textAlign = "center";
       ctx.fillStyle = "#f5e6d0";
       ctx.font = "bold 18px ui-monospace, monospace";
       ctx.fillText("KUCING ORANYE", W / 2, 124);
       ctx.font = "12px ui-monospace, monospace";
-      ctx.fillText("kumpulkan " + TARGET + " poin", W / 2, 148);
-      ctx.fillText("panah / A-D / drag", W / 2, 170);
-      ctx.fillText("tekan atau klik untuk mulai", W / 2, 196);
+      ctx.fillText("kumpulkan " + TARGET + " poin", W / 2, 202);
+      ctx.fillText("panah / A-D / drag", W / 2, 224);
+      ctx.fillText("tekan atau klik untuk mulai", W / 2, 250);
       ctx.textAlign = "left";
     }
 
     if (state === "win") {
       ctx.fillStyle = "rgba(12, 12, 20, 0.8)";
-      ctx.fillRect(0, 96, W, 132);
+      ctx.fillRect(0, 190, W, 140);
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffd166";
       ctx.font = "bold 18px ui-monospace, monospace";
       ctx.fillText("LANGSUNG!", W / 2, 126);
       ctx.fillStyle = "#f5e6d0";
       ctx.font = "12px ui-monospace, monospace";
-      ctx.fillText("Skor: " + score + "   Best: " + best, W / 2, 150);
-      ctx.fillText("tekan untuk main lagi", W / 2, 174);
+      ctx.fillText("Skor: " + score + "   Best: " + best, W / 2, 224);
+      ctx.fillText("tekan untuk main lagi", W / 2, 248);
       ctx.textAlign = "left";
     }
   }
 
   const keys = { left: false, right: false };
+  let pausedFrom = null;
 
   window.addEventListener("keydown", function (e) {
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
@@ -510,6 +564,108 @@
   updateHud();
   requestAnimationFrame(loop);
 
+  const settings = { sound: true, difficulty: "normal", fullscreen: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem("kucing-oranye-settings") || "{}");
+    if (typeof saved.sound === "boolean") settings.sound = saved.sound;
+    if (saved.difficulty === "easy" || saved.difficulty === "normal" || saved.difficulty === "hard") {
+      settings.difficulty = saved.difficulty;
+    }
+    if (typeof saved.fullscreen === "boolean") settings.fullscreen = saved.fullscreen;
+  } catch (e) {}
+
+  let speedMul = 1;
+  function applyDifficulty() {
+    if (settings.difficulty === "easy") speedMul = 0.85;
+    else if (settings.difficulty === "hard") speedMul = 1.2;
+    else speedMul = 1;
+  }
+  applyDifficulty();
+  muted = !settings.sound;
+
+  function saveSettings() {
+    try { localStorage.setItem("kucing-oranye-settings", JSON.stringify(settings)); } catch (e) {}
+  }
+
+  const panel = document.getElementById("settings");
+  const soundBtn = document.getElementById("setSound");
+  const speedBtn = document.getElementById("setSpeed");
+  const fullBtn = document.getElementById("setFull");
+  const bestBtn = document.getElementById("setBest");
+  const settingsBtn = document.getElementById("settingsBtn");
+  const closeBtn = document.getElementById("closeSettings");
+
+  function syncSettingsUI() {
+    soundBtn.textContent = settings.sound ? "On" : "Off";
+    speedBtn.textContent = settings.difficulty === "easy" ? "Mudah" : settings.difficulty === "hard" ? "Sulit" : "Sedang";
+    fullBtn.textContent = settings.fullscreen ? "On" : "Off";
+  }
+
+  soundBtn.addEventListener("click", function () {
+    settings.sound = !settings.sound;
+    muted = !settings.sound;
+    saveSettings();
+    syncSettingsUI();
+    if (settings.sound) beep(880, 0.06, "sine", 0.04);
+  });
+
+  speedBtn.addEventListener("click", function () {
+    const order = ["easy", "normal", "hard"];
+    settings.difficulty = order[(order.indexOf(settings.difficulty) + 1) % order.length];
+    applyDifficulty();
+    saveSettings();
+    syncSettingsUI();
+  });
+
+  fullBtn.addEventListener("click", function () {
+    settings.fullscreen = !settings.fullscreen;
+    if (settings.fullscreen) {
+      const el = document.documentElement;
+      if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen();
+    }
+    saveSettings();
+    syncSettingsUI();
+  });
+
+  bestBtn.addEventListener("click", function () {
+    best = 0;
+    try { localStorage.removeItem("kucing-oranye-best"); } catch (e) {}
+    updateHud();
+  });
+
+  function openSettings() {
+    if (state === "play") {
+      pausedFrom = state;
+      state = "paused";
+    }
+    panel.classList.remove("hidden");
+  }
+
+  function closeSettings() {
+    panel.classList.add("hidden");
+    if (pausedFrom) {
+      state = pausedFrom;
+      pausedFrom = null;
+    }
+  }
+
+  settingsBtn.addEventListener("click", openSettings);
+  closeBtn.addEventListener("click", closeSettings);
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !panel.classList.contains("hidden")) closeSettings();
+  });
+
+  document.addEventListener("fullscreenchange", function () {
+    settings.fullscreen = !!document.fullscreenElement;
+    syncSettingsUI();
+    resize();
+  });
+
+  syncSettingsUI();
+
   window.__mini = {
     get state() { return state; },
     get score() { return score; },
@@ -517,6 +673,9 @@
     get catX() { return cat.x; },
     get fish() { return fish; },
     get combo() { return combo; },
+    get settings() { return settings; },
+    openSettings: openSettings,
+    closeSettings: closeSettings,
     reset: reset,
     resize: resize,
     spawn: spawnFish
