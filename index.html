@@ -166,6 +166,7 @@
   let state = "start";
   let score = 0;
   let best = 0;
+  const bests = [0, 0, 0, 0, 0, 0, 0];
   let level = 0;
   let levelTimer = 0;
   let shakeT = 0;
@@ -182,6 +183,12 @@
     best = parseInt(localStorage.getItem("kucing-oranye-best") || "0", 10) || 0;
   } catch (e) {
     best = 0;
+  }
+  try {
+    const savedBests = JSON.parse(localStorage.getItem("kucing-oranye-bests") || "[]");
+    for (let i = 0; i < bests.length; i++) bests[i] = parseInt(savedBests[i] || "0", 10) || 0;
+  } catch (e) {
+    /* lewati */
   }
 
   for (let i = 0; i < 40; i++) {
@@ -397,6 +404,8 @@
         if (score >= LEVELS[level].target) {
           if (level >= LEVELS.length - 1) {
             state = "win";
+            bests[level] = Math.max(bests[level], score);
+            try { localStorage.setItem("kucing-oranye-bests", JSON.stringify(bests)); } catch (e) {}
             if (score > best) {
               best = score;
               try { localStorage.setItem("kucing-oranye-best", String(best)); } catch (e) {}
@@ -404,6 +413,8 @@
             updateHud();
             winSound();
           } else {
+            bests[level] = Math.max(bests[level], score);
+            try { localStorage.setItem("kucing-oranye-bests", JSON.stringify(bests)); } catch (e) {}
             level++;
             state = "level";
             levelTimer = 1.8;
@@ -676,6 +687,7 @@
       ctx.fillStyle = "#f5e6d0";
       ctx.font = "12px ui-monospace, monospace";
       ctx.fillText(LEVELS[level].name, W / 2, 252);
+      ctx.fillText("Target: " + LEVELS[level].target + "   Rekor: " + bests[level], W / 2, 276);
       ctx.textAlign = "left";
     }
 
