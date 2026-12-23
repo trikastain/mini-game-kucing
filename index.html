@@ -586,6 +586,7 @@
       ctx.fillText("kumpulkan poin, naik level", W / 2, 202);
       ctx.fillText("panah / A-D / drag", W / 2, 224);
       ctx.fillText("tekan atau klik untuk mulai", W / 2, 250);
+      ctx.fillText("geser kucingnya dengan jari", W / 2, 272);
       ctx.textAlign = "left";
     }
 
@@ -656,16 +657,27 @@
 
   canvas.addEventListener("pointerdown", function (e) {
     e.preventDefault();
-    if (state !== "play") {
-      reset();
-      return;
-    }
+    if (state !== "play") reset();
     pointerXToCat(e);
   });
 
   canvas.addEventListener("pointermove", function (e) {
     if (state === "play") pointerXToCat(e);
   });
+
+  canvas.addEventListener("touchstart", function (e) {
+    if (state === "play") {
+      e.preventDefault();
+      pointerXToCat(e);
+    }
+  }, { passive: false });
+
+  canvas.addEventListener("touchmove", function (e) {
+    if (state === "play") {
+      e.preventDefault();
+      pointerXToCat(e);
+    }
+  }, { passive: false });
 
   const fsBtn = document.getElementById("fs");
   fsBtn.addEventListener("click", function () {
