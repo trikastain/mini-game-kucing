@@ -634,9 +634,9 @@
     }
   }
 
-  function drawCat(moving) {
+  function drawCat(moving, yOffset) {
     const x = Math.round(cat.x);
-    const y = Math.round(cat.y + (moving ? Math.abs(Math.sin(time * 10)) : 0));
+    const y = Math.round(cat.y + (yOffset || 0) + (moving ? Math.abs(Math.sin(time * 10)) : 0));
     const blink = (time % 3.4) < 0.12;
     const wave = Math.round(Math.sin(time * 5) * 2);
 
@@ -857,8 +857,6 @@
     }
     ctx.globalAlpha = 1;
 
-    drawCat(state === "play");
-
     if (superT > 0) {
       const cols = ["#ff6b6b", "#ffd166", "#6fd6ff", "#a8e6a1"];
       for (let i = 0; i < 8; i++) {
@@ -889,7 +887,7 @@
       ctx.strokeRect(cat.x - 4, cat.y - 4, cat.w + 8, cat.h + 8);
     }
 
-    if (combo > 1) {
+    if (state !== "start" && combo > 1) {
       const w = Math.min(combo, 8);
       const bx = cat.x - 4;
       const by = cat.y + cat.h + 5;
@@ -897,7 +895,7 @@
       ctx.fillRect(bx, by, cat.w + 8, 4);
       ctx.fillStyle = "#ffd166";
       ctx.fillRect(bx, by, (cat.w + 8) * (w / 8), 4);
-    } else {
+    } else if (state !== "start") {
       const pulse = 0.5 + 0.5 * Math.sin(time * 4);
       ctx.fillStyle = "rgba(255, 242, 208, " + (0.10 + 0.10 * pulse) + ")";
       ctx.fillRect(cat.x - 4, cat.y + cat.h + 1, cat.w + 8, 3);
@@ -969,6 +967,18 @@
       ctx.fillText("Target: " + LEVELS[level].target + "   Rekor: " + bests[level], W / 2, 276);
       ctx.fillText("Hindari paku, jaga combo & nyawa", W / 2, 296);
       ctx.textAlign = "left";
+    }
+
+    if (state === "start") {
+      drawCat(true, -50);
+      const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+      ctx.strokeStyle = "rgba(255, 209, 102, " + (0.35 + 0.35 * pulse) + ")";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cat.x + cat.w / 2, cat.y - 50 + cat.h / 2, 34 + pulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      drawCat(true);
     }
 
     ctx.restore();
