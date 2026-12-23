@@ -128,6 +128,16 @@
     { name: "Final", target: 230, sky: "#140f1f", star: "#ffffff", ground: "#2b2430", groundTop: "#5a4a5e", tuft: "#1c1722", speed: 2.1 }
   ];
 
+  const HILLS = [
+    ["#2b2b45", "#22223a"],
+    ["#44476b", "#33365a"],
+    ["#262a44", "#1c1f33"],
+    ["#383a5c", "#282a44"],
+    ["#1e1b30", "#151224"],
+    ["#332a42", "#241d2c"],
+    ["#1a1424", "#100d18"]
+  ];
+
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
   const hud = document.getElementById("hud");
@@ -472,6 +482,9 @@
     ctx.fillStyle = "#e07b2f";
     ctx.fillRect(x + 8, y + 16, 27, 21);
 
+    ctx.fillStyle = "#b84a16";
+    ctx.fillRect(x + 8, y + 32, 27, 5);
+
     ctx.fillStyle = "#c95a1e";
     ctx.fillRect(x + 12, y + 20, 4, 4);
     ctx.fillRect(x + 12, y + 26, 4, 4);
@@ -483,6 +496,9 @@
 
     ctx.fillStyle = "#e07b2f";
     ctx.fillRect(x + 19, y + 2, 25, 23);
+
+    ctx.fillStyle = "#f29a4a";
+    ctx.fillRect(x + 21, y + 4, 19, 3);
 
     ctx.fillRect(x + 19, y, 9, 9);
     ctx.fillRect(x + 31, y, 9, 9);
@@ -514,6 +530,10 @@
 
     ctx.fillStyle = f.color;
     ctx.fillRect(x - 8 * s, y - 5 * s, 16 * s, 10 * s);
+
+    ctx.fillStyle = f.tail;
+    ctx.fillRect(x - 2 * s, y - 8 * s, 8 * s, 2 * s);
+    ctx.fillRect(x - 4 * s, y + 5 * s, 8 * s, 2 * s);
 
     ctx.fillStyle = "rgba(255,255,255,0.55)";
     ctx.fillRect(x - 5 * s, y - 3 * s, 5 * s, 3 * s);
@@ -580,6 +600,17 @@
       ctx.fillRect(x, y, m.r, m.r);
     }
     ctx.globalAlpha = 1;
+
+    for (let layer = 0; layer < 2; layer++) {
+      ctx.fillStyle = HILLS[level][layer];
+      const step = layer === 0 ? 16 : 24;
+      const baseH = layer === 0 ? 24 : 42;
+      const drift = (time * (layer === 0 ? 4 : 10)) % 40;
+      for (let x = -40 - drift; x < W + 60; x += step) {
+        const h = baseH + Math.round(16 * Math.abs(Math.sin(x * 0.035 + level * 1.7 + layer * 2)));
+        ctx.fillRect(x, GROUND_Y - h, step, h);
+      }
+    }
 
     ctx.fillStyle = L.ground;
     ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
