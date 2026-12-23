@@ -52,7 +52,7 @@
   #settings {
     position: fixed;
     inset: 0;
-    background: rgba(12, 12, 20, 0.94);
+    background: rgba(12, 12, 20, 0.88);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -600,6 +600,10 @@
 
     drawCat(state === "play");
 
+    const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+    ctx.fillStyle = "rgba(255, 242, 208, " + (0.10 + 0.10 * pulse) + ")";
+    ctx.fillRect(cat.x - 4, cat.y + cat.h + 1, cat.w + 8, 3);
+
     if (state === "play" && combo > 1) {
       const mult = 1 + Math.floor((combo - 1) / 4);
       ctx.fillStyle = "#ffd166";
@@ -845,6 +849,9 @@
 
   settingsBtn.addEventListener("click", openSettings);
   closeBtn.addEventListener("click", closeSettings);
+  panel.addEventListener("pointerdown", function (e) {
+    if (e.target === panel) closeSettings();
+  });
 
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && !panel.classList.contains("hidden")) closeSettings();
