@@ -872,6 +872,17 @@
       ctx.globalAlpha = 1;
     }
 
+    if (dashT > 0) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.30)";
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(cat.x - 26 - i * 10, cat.y + 8 + i * 10, 24, 3);
+      }
+      ctx.fillStyle = "rgba(255, 209, 102, 0.35)";
+      for (let i = 0; i < 3; i++) {
+        ctx.fillRect(cat.x + cat.w + 6 + i * 8, cat.y + 16 + i * 12, 18, 3);
+      }
+    }
+
     if (effects.shield > 0) {
       ctx.strokeStyle = "#7fd8ff";
       ctx.lineWidth = 2;
