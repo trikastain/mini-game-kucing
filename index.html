@@ -105,6 +105,7 @@
       <div class="row"><span>Layar penuh</span><button id="setFull" type="button">Off</button></div>
       <div class="row"><span>Guncang</span><button id="setShake" type="button">On</button></div>
       <div class="row"><span>Skor terbaik</span><button id="setBest" type="button">Hapus</button></div>
+      <div class="row"><span>Mulai ulang</span><button id="setRestart" type="button">Reset</button></div>
       <button id="closeSettings" type="button">Tutup</button>
     </div>
   </div>
@@ -122,7 +123,9 @@
     { name: "Siang", target: 45, sky: "#3b3f66", star: "#fff2d0", ground: "#4a7050", groundTop: "#7fa86b", tuft: "#35583c", speed: 1.25 },
     { name: "Malam", target: 70, sky: "#1b1b2e", star: "#d8d8ff", ground: "#354b52", groundTop: "#5f8a8a", tuft: "#273c42", speed: 1.5 },
     { name: "Gerak", target: 100, sky: "#2a2a4a", star: "#ffe9c4", ground: "#4b5d45", groundTop: "#7d9a6b", tuft: "#33452f", speed: 1.75 },
-    { name: "Puncak", target: 140, sky: "#141424", star: "#ffffff", ground: "#2f3f45", groundTop: "#5f7f7f", tuft: "#223136", speed: 1.8 }
+    { name: "Puncak", target: 140, sky: "#141424", star: "#ffffff", ground: "#2f3f45", groundTop: "#5f7f7f", tuft: "#223136", speed: 1.8 },
+    { name: "Cahaya", target: 180, sky: "#241b33", star: "#ffe6f2", ground: "#4a3b52", groundTop: "#7d6480", tuft: "#33283a", speed: 2.0 },
+    { name: "Final", target: 230, sky: "#140f1f", star: "#ffffff", ground: "#2b2430", groundTop: "#5a4a5e", tuft: "#1c1722", speed: 2.1 }
   ];
 
   const canvas = document.getElementById("game");
@@ -210,7 +213,7 @@
   }
 
   function updateHud() {
-    hud.textContent = "Skor: " + score + "   Lvl " + (level + 1) + "   Best: " + best;
+    hud.textContent = "Skor: " + score + "/" + LEVELS[level].target + "   Lvl " + (level + 1) + "/" + LEVELS.length + "   Best: " + best;
   }
 
   function reset() {
@@ -344,7 +347,7 @@
     const dtEff = effects.slow > 0 ? dt * 0.55 : dt;
 
     powerTimer += dt;
-    if (powerTimer >= 7 && powerups.length === 0) {
+    if (powerTimer >= Math.max(4, 9 - level) && powerups.length === 0) {
       powerTimer = 0;
       const types = ["magnet", "slow", "double"];
       const type = types[Math.floor(Math.random() * types.length)];
@@ -600,9 +603,19 @@
 
     drawCat(state === "play");
 
-    const pulse = 0.5 + 0.5 * Math.sin(time * 4);
-    ctx.fillStyle = "rgba(255, 242, 208, " + (0.10 + 0.10 * pulse) + ")";
-    ctx.fillRect(cat.x - 4, cat.y + cat.h + 1, cat.w + 8, 3);
+    if (combo > 1) {
+      const w = Math.min(combo, 8);
+      const bx = cat.x - 4;
+      const by = cat.y + cat.h + 5;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.fillRect(bx, by, cat.w + 8, 4);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(bx, by, (cat.w + 8) * (w / 8), 4);
+    } else {
+      const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+      ctx.fillStyle = "rgba(255, 242, 208, " + (0.10 + 0.10 * pulse) + ")";
+      ctx.fillRect(cat.x - 4, cat.y + cat.h + 1, cat.w + 8, 3);
+    }
 
     if (state === "play" && combo > 1) {
       const mult = 1 + Math.floor((combo - 1) / 4);
@@ -781,6 +794,7 @@
   const fullBtn = document.getElementById("setFull");
   const shakeBtn = document.getElementById("setShake");
   const bestBtn = document.getElementById("setBest");
+  const restartBtn = document.getElementById("setRestart");
   const settingsBtn = document.getElementById("settingsBtn");
   const closeBtn = document.getElementById("closeSettings");
 
@@ -823,6 +837,11 @@
     settings.shake = !settings.shake;
     saveSettings();
     syncSettingsUI();
+  });
+
+  restartBtn.addEventListener("click", function () {
+    reset();
+    closeSettings();
   });
 
   bestBtn.addEventListener("click", function () {
