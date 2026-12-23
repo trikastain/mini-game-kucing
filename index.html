@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Kucing Oranye: Kucing Berburu Ikan</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #17171f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #f5e6d0;
+    overflow: hidden;
+  }
+  #wrap { text-align: center; }
+  canvas {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #23233a;
+    border-radius: 6px;
+    touch-action: none;
+  }
+  #hud {
+    margin-top: 10px;
+    font-size: 14px;
+    letter-spacing: 1px;
+    min-height: 18px;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="320" height="320"></canvas>
+  <div id="hud">Ikan: 0 / 20</div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  const W = 320;
+  const H = 320;
+  const GROUND_Y = 288;
+  const TARGET = 20;
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const hud = document.getElementById("hud");
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+  function resize() {
+    const fit = Math.min(
+      1,
+      (window.innerWidth - 24) / W,
+      (window.innerHeight - 120) / H
+    );
+    const s = Math.max(0.4, fit);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = Math.round(W * s) + "px";
+    canvas.style.height = Math.round(H * s) + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const cat = { x: W / 2 - 24, y: 236, w: 46, h: 42 };
+  const fish = [];
+  let state = "start";
+  let score = 0;
+  let spawnTimer = 0;
+  let speed = 1;
+  let stars = [];
+
+  for (let i = 0; i < 40; i++) {
+    stars.push({ x: Math.floor(Math.random() * W), y: Math.floor(Math.random() * GROUND_Y) });
+  }
+
+  function reset() {
+    cat.x = W / 2 - cat.w / 2;
+    cat.y = 236;
+    fish.length = 0;
+    score = 0;
+    spawnTimer = 0;
+    speed = 1;
+    state = "play";
+    updateHud();
+  }
+
+  function updateHud() {
+    hud.textContent = state === "win"
+      ? "Kamu menang! Tekan untuk main lagi"
+      : "Ikan: " + score + " / " + TARGET;
+  }
+
+  function spawnFish() {
+    const r = 11;
+    fish.push({
+      x: 24 + Math.random() * (W - 48),
+      y: -r - 6,
+      r: r,
+      vy: 65 + Math.random() * 45 + score * 4
+    });
+  }
+
+  function update(dt) {
+    if (state !== "play") return;
+
+    let dir = 0;
+    if (keys.left) dir -= 1;
+    if (keys.right) dir += 1;
+    if (dir !== 0) {
+      cat.x += dir * 190 * dt;
+    }
+    cat.x = Math.max(0, Math.min(W - cat.w, cat.x));
+
+    spawnTimer += dt;
+    const interval = Math.max(0.28, 0.85 - score * 0.02);
+    if (spawnTimer >= interval) {
+      spawnTimer = 0;
+      spawnFish();
+    }
+
+    for (let i = fish.length - 1; i >= 0; i--) {
+      const f = fish[i];
+      f.y += f.vy * dt;
+
+      const hitX = f.x + 4 > cat.x - 4 && f.x - 4 < cat.x + cat.w + 4;
+      const hitY = f.y + 4 > cat.y - 6 && f.y - 4 < cat.y + cat.h + 6;
+
+      if (hitX && hitY) {
+        fish.splice(i, 1);
+        score++;
+        updateHud();
+        if (score >= TARGET) {
+          state = "win";
+          updateHud();
+        }
+        continue;
+      }
+
+      if (f.y - f.r > H) {
+        fish.splice(i, 1);
+      }
+    }
+  }
+
+  function drawCat() {
+    const x = Math.round(cat.x);
+    const y = Math.round(cat.y);
+
+    // tail
+    ctx.fillStyle = "#c95a1e";
+    ctx.fillRect(x + 2, y + 24, 9, 5);
+    ctx.fillRect(x + 5, y + 17, 6, 8);
+
+    // body
+    ctx.fillStyle = "#e07b2f";
+    ctx.fillRect(x + 8, y + 16, 27, 21);
+
+    // belly
+    ctx.fillStyle = "#f6d7b0";
+    ctx.fillRect(x + 14, y + 23, 15, 11);
+
+    // head
+    ctx.fillStyle = "#e07b2f";
+    ctx.fillRect(x + 19, y + 2, 25, 23);
+
+    // ears
+    ctx.fillRect(x + 19, y, 9, 9);
+    ctx.fillRect(x + 31, y, 9, 9);
+    ctx.fillStyle = "#e8a6a0";
+    ctx.fillRect(x + 22, y + 2, 5, 6);
+    ctx.fillRect(x + 34, y + 2, 5, 6);
+
+    // eye
+    ctx.fillStyle = "#1b1b22";
+    ctx.fillRect(x + 35, y + 10, 5, 6);
+
+    // nose and mouth
+    ctx.fillStyle = "#e08b92";
+    ctx.fillRect(x + 39, y + 17, 5, 4);
+    ctx.fillRect(x + 37, y + 22, 9, 2);
+
+    // legs
+    ctx.fillStyle = "#c95a1e";
+    ctx.fillRect(x + 12, y + 35, 9, 7);
+    ctx.fillRect(x + 27, y + 35, 9, 7);
+  }
+
+  function drawFish(f) {
+    const x = Math.round(f.x);
+    const y = Math.round(f.y);
+
+    ctx.fillStyle = "#ffd166";
+    ctx.fillRect(x - 8, y - 6, 16, 12);
+
+    // tail
+    ctx.fillStyle = "#f0b429";
+    ctx.fillRect(x - 14, y - 10, 7, 7);
+    ctx.fillRect(x - 14, y + 3, 7, 7);
+
+    // eye
+    ctx.fillStyle = "#1b1b22";
+    ctx.fillRect(x + 4, y - 3, 3, 3);
+  }
+
+  function draw() {
+    // sky
+    ctx.fillStyle = "#23233a";
+    ctx.fillRect(0, 0, W, H);
+
+    // stars
+    ctx.fillStyle = "#f5e6d0";
+    for (let i = 0; i < stars.length; i++) {
+      ctx.fillRect(stars[i].x, stars[i].y, 2, 2);
+    }
+
+    // ground
+    ctx.fillStyle = "#3f6b45";
+    ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+    ctx.fillStyle = "#6fa06b";
+    ctx.fillRect(0, GROUND_Y, W, 3);
+
+    for (let i = 0; i < fish.length; i++) drawFish(fish[i]);
+    drawCat();
+
+    if (state === "start") {
+      ctx.fillStyle = "rgba(12, 12, 20, 0.72)";
+      ctx.fillRect(0, 110, W, 100);
+      ctx.fillStyle = "#f5e6d0";
+      ctx.textAlign = "center";
+      ctx.font = "bold 16px ui-monospace, monospace";
+      ctx.fillText("KUCING ORANYE", W / 2, 140);
+      ctx.font = "12px ui-monospace, monospace";
+      ctx.fillText("kumpulkan 20 ikan", W / 2, 164);
+      ctx.fillText("tekan / klik untuk mulai", W / 2, 188);
+      ctx.textAlign = "left";
+    }
+
+    if (state === "win") {
+      ctx.fillStyle = "rgba(12, 12, 20, 0.72)";
+      ctx.fillRect(0, 110, W, 100);
+      ctx.fillStyle = "#f5e6d0";
+      ctx.textAlign = "center";
+      ctx.font = "bold 16px ui-monospace, monospace";
+      ctx.fillText("LANGSUNG!", W / 2, 142);
+      ctx.font = "12px ui-monospace, monospace";
+      ctx.fillText("tekan untuk main lagi", W / 2, 168);
+      ctx.textAlign = "left";
+    }
+  }
+
+  const keys = { left: false, right: false };
+
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+      keys.left = true;
+      e.preventDefault();
+    }
+    if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+      keys.right = true;
+      e.preventDefault();
+    }
+    if (e.key === " " || e.key === "Enter") {
+      if (state !== "play") {
+        reset();
+        e.preventDefault();
+      }
+    }
+  });
+
+  window.addEventListener("keyup", function (e) {
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+    if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+  });
+
+  function pointerXToCat(e) {
+    const r = canvas.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width * W;
+    cat.x = Math.max(0, Math.min(W - cat.w, px - cat.w / 2));
+  }
+
+  canvas.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    if (state !== "play") {
+      reset();
+      return;
+    }
+    pointerXToCat(e);
+  });
+
+  canvas.addEventListener("pointermove", function (e) {
+    if (state === "play") pointerXToCat(e);
+  });
+
+  let last = 0;
+  function loop(t) {
+    if (!last) last = t;
+    const dt = Math.min(0.05, (t - last) / 1000);
+    last = t;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  updateHud();
+  requestAnimationFrame(loop);
+
+  window.__mini = {
+    get state() { return state; },
+    get score() { return score; },
+    get catX() { return cat.x; },
+    get fishCount() { return fish.length; },
+    get fish() { return fish; },
+    reset: reset,
+    spawn: spawnFish
+  };
+})();
+</script>
+</body>
+</html>
