@@ -104,6 +104,7 @@
       <div class="row"><span>Kecepatan</span><button id="setSpeed" type="button">Sedang</button></div>
       <div class="row"><span>Layar penuh</span><button id="setFull" type="button">Off</button></div>
       <div class="row"><span>Guncang</span><button id="setShake" type="button">On</button></div>
+      <div class="row"><span>Getaran</span><button id="setVib" type="button">On</button></div>
       <div class="row"><span>Skor terbaik</span><button id="setBest" type="button">Hapus</button></div>
       <div class="row"><span>Mulai ulang</span><button id="setRestart" type="button">Reset</button></div>
       <button id="closeSettings" type="button">Tutup</button>
@@ -176,6 +177,7 @@
 
   let state = "start";
   let score = 0;
+  let hearts = 3;
   let best = 0;
   const bests = [0, 0, 0, 0, 0, 0, 0];
   let level = 0;
@@ -233,7 +235,7 @@
   }
 
   function updateHud() {
-    hud.textContent = "Skor: " + score + "/" + LEVELS[level].target + "   Lvl " + (level + 1) + "/" + LEVELS.length + "   Best: " + best;
+    hud.textContent = "Skor: " + score + "/" + LEVELS[level].target + "   Lvl " + (level + 1) + "/" + LEVELS.length + "   Best: " + best + "   Nyawa: " + "♥".repeat(hearts);
   }
 
   function reset() {
@@ -250,6 +252,7 @@
     effects.shield = 0;
     powerTimer = 0;
     score = 0;
+    hearts = 3;
     level = 0;
     levelTimer = 0;
     combo = 1;
@@ -306,6 +309,13 @@
     });
   }
 
+  function vibrate(pattern) {
+    if (!settings.vibration) return;
+    if (typeof navigator !== "undefined" && navigator.vibrate) {
+      try { navigator.vibrate(pattern); } catch (e) {}
+    }
+  }
+
   function beep(freq, dur, type, vol) {
     if (muted) return;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -336,7 +346,7 @@
     setTimeout(function () { beep(784, 0.18, "triangle", 0.05); }, 220);
   }
 
-  function catchFish(f, mult) {
+  function catchFish(f, mult, crit) {
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 40 + Math.random() * 70;
@@ -358,6 +368,12 @@
       text: "+" + (f.points * mult),
       color: "#fff2d0"
     });
+    if (crit) {
+      floaters.push({ x: f.x + f.w / 2, y: f.y - 8, life: 1.0, max: 1.0, text: "CRITICAL!", color: "#ffd166" });
+      shakeT = Math.max(shakeT, 0.18);
+      vibrate(25);
+      beep(1200, 0.08, "sine", 0.04);
+    }
     if (settings.shake && (f.points >= 3 || f.scale >= 2)) shakeT = Math.max(shakeT, 0.22);
     beep(520 + Math.min(240, f.points * 80), 0.07, "square", 0.035);
   }
@@ -367,10 +383,29 @@
     else if (type === "slow") effects.slow = 5;
     else if (type === "double") effects.double = 8;
     else if (type === "shield") effects.shield = 6;
+    else if (type === "nyawa") {
+      hearts = Math.min(3, hearts + 1);
+      floaters.push({ x: cat.x + cat.w / 2, y: cat.y, life: 1.0, max: 1.0, text: "NYAMAW +1", color: "#ff8fa3" });
+      beep(700, 0.1, "sine", 0.05);
+    }
     beep(740, 0.08, "sine", 0.05);
   }
 
   function update(dt) {
+    if (state === "over") {
+      ctx.fillStyle = "rgba(12, 12, 20, 0.84)";
+      ctx.fillRect(0, 190, W, 150);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ff8fa3";
+      ctx.font = "bold 18px ui-monospace, monospace";
+      ctx.fillText("GAGAL", W / 2, 224);
+      ctx.fillStyle = "#f5e6d0";
+      ctx.font = "12px ui-monospace, monospace";
+      ctx.fillText("Skor: " + score + "   Best: " + best, W / 2, 250);
+      ctx.fillText("tekan untuk main lagi", W / 2, 274);
+      ctx.textAlign = "left";
+    }
+
     if (state === "level") {
       levelTimer -= dt;
       if (levelTimer <= 0) state = "play";
@@ -386,7 +421,7 @@
     powerTimer += dt;
     if (powerTimer >= Math.max(4, 9 - level) && powerups.length === 0) {
       powerTimer = 0;
-      const types = ["magnet", "slow", "double", "shield"];
+      const types = ["magnet", "slow", "double", "shield", "nyawa"];
       const type = types[Math.floor(Math.random() * types.length)];
       powerups.push({ type: type, x: 30 + Math.random() * (W - 60), y: -20, vy: 55 });
     }
@@ -435,15 +470,17 @@
         fish.splice(i, 1);
         if (time - lastCatch < 2.4) combo++; else combo = 1;
         lastCatch = time;
-        const mult = 1 + Math.floor((combo - 1) / 4);
-        const pts = f.points * (effects.double > 0 ? 2 : 1);
+        const dbl = effects.double > 0 ? 2 : 1;
+        const crit = combo % 5 === 0;
+        const mult = (1 + Math.floor((combo - 1) / 4)) * (crit ? 2 : 1);
+        const pts = f.points * dbl;
         score += pts * mult;
         if (combo === 10 || combo === 20 || combo === 30) {
           score += 10;
           floaters.push({ x: f.x + f.w / 2, y: f.y, life: 1.1, max: 1.1, text: "COMBO x" + combo + " +10", color: "#ffd166" });
           beep(880, 0.12, "triangle", 0.05);
         }
-        catchFish(f, mult * (effects.double > 0 ? 2 : 1));
+        catchFish(f, mult * dbl, crit);
         updateHud();
         if (score >= LEVELS[level].target) {
           if (level >= LEVELS.length - 1) {
@@ -518,6 +555,22 @@
             });
           }
           beep(160, 0.12, "sawtooth", 0.06);
+          hearts--;
+          if (hearts <= 0) {
+            hearts = 0;
+            state = "over";
+            bests[level] = Math.max(bests[level], score);
+            try { localStorage.setItem("kucing-oranye-bests", JSON.stringify(bests)); } catch (e) {}
+            if (score > best) {
+              best = score;
+              try { localStorage.setItem("kucing-oranye-best", String(best)); } catch (e) {}
+            }
+            updateHud();
+            floaters.push({ x: cat.x + cat.w / 2, y: cat.y, life: 1.4, max: 1.4, text: "GAME OVER", color: "#ff8fa3" });
+            beep(220, 0.28, "sawtooth", 0.06);
+            vibrate([90, 50, 90]);
+            break;
+          }
           updateHud();
         }
       }
@@ -629,7 +682,7 @@
   function drawPowerup(p) {
     const x = Math.round(p.x);
     const y = Math.round(p.y);
-    const color = p.type === "magnet" ? "#8b7bd8" : p.type === "slow" ? "#5aa9e6" : p.type === "double" ? "#e6c65a" : "#6fd6ff";
+    const color = p.type === "magnet" ? "#8b7bd8" : p.type === "slow" ? "#5aa9e6" : p.type === "double" ? "#e6c65a" : p.type === "nyawa" ? "#ff8fa3" : "#6fd6ff";
     ctx.fillStyle = color;
     ctx.fillRect(x - 10, y - 10, 20, 20);
     if (p.type === "shield") {
@@ -639,6 +692,10 @@
       ctx.fillStyle = color;
       ctx.fillRect(x - 4, y - 6, 8, 12);
       ctx.fillRect(x - 8, y + 2, 16, 4);
+    } else if (p.type === "nyawa") {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x - 2, y - 8, 4, 16);
+      ctx.fillRect(x - 8, y - 2, 16, 4);
     } else {
       ctx.fillStyle = "rgba(255,255,255,0.9)";
       ctx.font = "bold 12px ui-monospace, monospace";
@@ -793,7 +850,7 @@
       ctx.fillText("panah / A-D / drag", W / 2, 224);
       ctx.fillText("tekan atau klik untuk mulai", W / 2, 250);
       ctx.fillText("geser kucingnya dengan jari", W / 2, 272);
-      ctx.fillText("hindari paku, jaga combo", W / 2, 292);
+      ctx.fillText("hindari paku, jaga combo & nyawa", W / 2, 292);
       ctx.textAlign = "left";
     }
 
@@ -822,7 +879,7 @@
       ctx.font = "12px ui-monospace, monospace";
       ctx.fillText(LEVELS[level].name, W / 2, 252);
       ctx.fillText("Target: " + LEVELS[level].target + "   Rekor: " + bests[level], W / 2, 276);
-      ctx.fillText("Hindari paku, jaga combo", W / 2, 296);
+      ctx.fillText("Hindari paku, jaga combo & nyawa", W / 2, 296);
       ctx.textAlign = "left";
     }
 
@@ -911,7 +968,7 @@
   updateHud();
   requestAnimationFrame(loop);
 
-  const settings = { sound: true, difficulty: "normal", fullscreen: false, shake: true };
+  const settings = { sound: true, difficulty: "normal", fullscreen: false, shake: true, vibration: true };
   try {
     const saved = JSON.parse(localStorage.getItem("kucing-oranye-settings") || "{}");
     if (typeof saved.sound === "boolean") settings.sound = saved.sound;
@@ -920,6 +977,7 @@
     }
     if (typeof saved.fullscreen === "boolean") settings.fullscreen = saved.fullscreen;
     if (typeof saved.shake === "boolean") settings.shake = saved.shake;
+    if (typeof saved.vibration === "boolean") settings.vibration = saved.vibration;
   } catch (e) {}
 
   let speedMul = 1;
@@ -940,6 +998,7 @@
   const speedBtn = document.getElementById("setSpeed");
   const fullBtn = document.getElementById("setFull");
   const shakeBtn = document.getElementById("setShake");
+  const vibBtn = document.getElementById("setVib");
   const bestBtn = document.getElementById("setBest");
   const restartBtn = document.getElementById("setRestart");
   const settingsBtn = document.getElementById("settingsBtn");
@@ -950,6 +1009,7 @@
     speedBtn.textContent = settings.difficulty === "easy" ? "Mudah" : settings.difficulty === "hard" ? "Sulit" : "Sedang";
     fullBtn.textContent = settings.fullscreen ? "On" : "Off";
     shakeBtn.textContent = settings.shake ? "On" : "Off";
+    vibBtn.textContent = settings.vibration ? "On" : "Off";
   }
 
   soundBtn.addEventListener("click", function () {
@@ -982,6 +1042,12 @@
 
   shakeBtn.addEventListener("click", function () {
     settings.shake = !settings.shake;
+    saveSettings();
+    syncSettingsUI();
+  });
+
+  vibBtn.addEventListener("click", function () {
+    settings.vibration = !settings.vibration;
     saveSettings();
     syncSettingsUI();
   });
@@ -1042,6 +1108,10 @@
     get effects() { return effects; },
     get level() { return level; },
     get combo() { return combo; },
+    set combo(v) { combo = v; },
+    set lastCatch(v) { lastCatch = v; },
+    get hearts() { return hearts; },
+    set hearts(v) { hearts = v; },
     get settings() { return settings; },
     openSettings: openSettings,
     closeSettings: closeSettings,
