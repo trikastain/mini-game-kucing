@@ -39,7 +39,7 @@
     letter-spacing: 1px;
     min-height: 18px;
   }
-  #fs, #settingsBtn, #dash {
+  #fs, #settingsBtn, #dash, #menuBtn {
     background: #2b2b3a;
     color: #f5e6d0;
     border: 1px solid #444;
@@ -48,7 +48,7 @@
     font: inherit;
     font-size: 12px;
   }
-  #controls { display: flex; gap: 8px; }
+  #controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: 100%; }
   #settings {
     position: fixed;
     inset: 0;
@@ -87,6 +87,43 @@
     font-size: 13px;
   }
   #closeSettings { margin-top: 4px; }
+  #home, #info {
+    position: fixed;
+    inset: 0;
+    background: rgba(12, 12, 20, 0.94);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 8;
+    padding: 16px;
+  }
+  #home.hidden, #info.hidden { display: none; }
+  #home .panel, #info .panel {
+    width: min(340px, 88vw);
+    max-height: 88vh;
+    overflow: auto;
+  }
+  #home h2, #info h2 { margin: 0; font-size: 18px; text-align: center; }
+  .brand { text-align: center; font-size: 20px; color: #ffd166; letter-spacing: 1px; }
+  .tag { text-align: center; font-size: 12px; color: #f5e6d0; opacity: 0.8; }
+  .menu { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+  .menu button {
+    background: #33334a;
+    color: #f5e6d0;
+    border: 1px solid #4a4a60;
+    border-radius: 8px;
+    padding: 12px;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+  }
+  .menu button:hover { background: #3d3d58; }
+  .menu button.primary { background: #e07b2f; border-color: #f29a4a; color: #1b1b22; font-weight: bold; }
+  .status { font-size: 11px; line-height: 1.4; color: #f5e6d0; opacity: 0.8; text-align: center; min-height: 32px; }
+  .info-body { font-size: 12px; line-height: 1.5; color: #f5e6d0; }
+  .info-body h3 { margin: 10px 0 4px; font-size: 13px; color: #ffd166; }
+  .info-body p { margin: 4px 0; }
+  #info .panel > button { margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -94,10 +131,35 @@
   <canvas id="game" width="320" height="320"></canvas>
   <div id="hud">Skor: 0   Best: 0</div>
   <div id="controls">
+    <button id="menuBtn" type="button">Menu</button>
     <button id="fs" type="button">Layar penuh</button>
     <button id="dash" type="button">Dash</button>
     <button id="settingsBtn" type="button">Setelan</button>
   </div>
+  <div id="home" role="dialog" aria-label="Menu utama">
+    <div class="panel">
+      <div class="brand">KUCING ORANYE</div>
+      <div class="tag">jagoan buruan ikan</div>
+      <div class="menu">
+        <button id="menuNew" type="button">New Game</button>
+        <button id="menuContinue" type="button">Continue</button>
+        <button id="menuLoad" type="button">Load Game</button>
+        <button id="menuSettings" type="button">Settings</button>
+        <button id="menuHelp" type="button">Help</button>
+        <button id="menuCredits" type="button">Credits</button>
+      </div>
+      <div id="saveStatus" class="status">Belum ada game tersimpan</div>
+    </div>
+  </div>
+
+  <div id="info" class="hidden" role="dialog" aria-label="Bantuan">
+    <div class="panel">
+      <h2 id="infoTitle">Help</h2>
+      <div id="infoBody" class="info-body"></div>
+      <button id="closeInfo" type="button">Tutup</button>
+    </div>
+  </div>
+
   <div id="settings" class="hidden" role="dialog" aria-label="Setelan game">
     <div class="panel">
       <h2>Setelan</h2>
@@ -271,6 +333,141 @@
     time = 0;
     state = "play";
     updateHud();
+    saveCheckpoint();
+  }
+
+  const SAVE_KEY = "kucing-oranye-save";
+  const CHECKPOINT_KEY = "kucing-oranye-checkpoint";
+
+  function writeSlot(key, data) {
+    try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {}
+  }
+
+  function readSlot(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || typeof d.score !== "number" || typeof d.level !== "number") return null;
+      if (d.hearts <= 0) return null;
+      return d;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveQuick() {
+    if (state !== "play" && state !== "level") return;
+    if (hearts <= 0) return;
+    writeSlot(SAVE_KEY, { score: score, level: level, hearts: hearts, combo: combo, savedAt: Date.now() });
+  }
+
+  function saveCheckpoint() {
+    if (state !== "play" && state !== "level") return;
+    if (hearts <= 0) return;
+    writeSlot(CHECKPOINT_KEY, { score: score, level: level, hearts: hearts, combo: combo, savedAt: Date.now() });
+  }
+
+  function clearQuick() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function clearSaves() {
+    try {
+      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(CHECKPOINT_KEY);
+    } catch (e) {}
+  }
+
+  function updateHomeStatus() {
+    const quick = readSlot(SAVE_KEY);
+    const check = readSlot(CHECKPOINT_KEY);
+    if (!quick && !check) {
+      saveStatus.textContent = "Belum ada game tersimpan";
+      return;
+    }
+    const parts = [];
+    if (quick) parts.push("Lanjut: skor " + quick.score + " • lvl " + (quick.level + 1) + " • nyawa " + quick.hearts);
+    if (check) parts.push("Checkpoint: lvl " + (check.level + 1) + " • skor " + check.score);
+    saveStatus.textContent = parts.join("   •   ");
+  }
+
+  function showHome() {
+    home.classList.remove("hidden");
+    updateHomeStatus();
+  }
+
+  function hideHome() {
+    home.classList.add("hidden");
+  }
+
+  function applySave(d) {
+    score = Math.max(0, Math.floor(d.score) || 0);
+    level = Math.max(0, Math.min(LEVELS.length - 1, Math.floor(d.level) || 0));
+    hearts = Math.max(1, Math.min(3, Math.floor(d.hearts) || 1));
+    combo = Math.max(1, Math.floor(d.combo) || 1);
+    fish.length = 0;
+    powerups.length = 0;
+    hazards.length = 0;
+    particles.length = 0;
+    floaters.length = 0;
+    effects.magnet = 0;
+    effects.slow = 0;
+    effects.double = 0;
+    effects.shield = 0;
+    superT = 0;
+    dashT = 0;
+    dashCd = 0;
+    powerTimer = 0;
+    spawnTimer = 0;
+    levelTimer = 0;
+    hazardTimer = 0;
+    time = 0;
+    lastCatch = 0;
+    state = "play";
+    hideHome();
+    updateHud();
+    beep(760, 0.08, "sine", 0.05);
+  }
+
+  function newGame() {
+    clearSaves();
+    reset();
+    hideHome();
+  }
+
+  function continueGame() {
+    const save = readSlot(SAVE_KEY);
+    if (!save) {
+      saveStatus.textContent = "Belum ada game untuk dilanjutkan.";
+      return;
+    }
+    applySave(save);
+  }
+
+  function loadGame() {
+    const save = readSlot(CHECKPOINT_KEY) || readSlot(SAVE_KEY);
+    if (!save) {
+      saveStatus.textContent = "Belum ada checkpoint untuk dimuat.";
+      return;
+    }
+    applySave(save);
+  }
+
+  function returnHome() {
+    if (state === "play" || state === "level") saveQuick();
+    state = "start";
+    showHome();
+  }
+
+  function showInfo(title, html) {
+    infoTitle.textContent = title;
+    infoBody.innerHTML = html;
+    info.classList.remove("hidden");
+  }
+
+  function closeInfo() {
+    info.classList.add("hidden");
   }
 
   function spawnFish() {
@@ -511,6 +708,7 @@
         if (score >= LEVELS[level].target) {
           if (level >= LEVELS.length - 1) {
             state = "win";
+            clearSaves();
             bests[level] = Math.max(bests[level], score);
             try { localStorage.setItem("kucing-oranye-bests", JSON.stringify(bests)); } catch (e) {}
             if (score > best) {
@@ -523,6 +721,7 @@
             bests[level] = Math.max(bests[level], score);
             try { localStorage.setItem("kucing-oranye-bests", JSON.stringify(bests)); } catch (e) {}
             level++;
+            saveCheckpoint();
             hazards.length = 0;
             hazardTimer = 0;
             state = "level";
@@ -600,6 +799,7 @@
           if (hearts <= 0) {
             hearts = 0;
             state = "over";
+            clearQuick();
             bests[level] = Math.max(bests[level], score);
             try { localStorage.setItem("kucing-oranye-bests", JSON.stringify(bests)); } catch (e) {}
             if (score > best) {
@@ -1021,7 +1221,10 @@
       return;
     }
     if (e.key === " " || e.key === "Enter") {
-      if (state !== "play") {
+      if (state === "start") {
+        newGame();
+        e.preventDefault();
+      } else if (state !== "play") {
         reset();
         e.preventDefault();
       }
@@ -1045,6 +1248,10 @@
 
   canvas.addEventListener("pointerdown", function (e) {
     e.preventDefault();
+    if (state === "start") {
+      newGame();
+      return;
+    }
     if (state !== "play") reset();
     pointerXToCat(e);
   });
@@ -1128,6 +1335,12 @@
 
   const settingsBtn = document.getElementById("settingsBtn");
   const closeBtn = document.getElementById("closeSettings");
+  const home = document.getElementById("home");
+  const info = document.getElementById("info");
+  const infoTitle = document.getElementById("infoTitle");
+  const infoBody = document.getElementById("infoBody");
+  const saveStatus = document.getElementById("saveStatus");
+  const menuBtn = document.getElementById("menuBtn");
 
   function syncSettingsUI() {
     soundBtn.textContent = settings.sound ? "On" : "Off";
@@ -1178,7 +1391,7 @@
   });
 
   restartBtn.addEventListener("click", function () {
-    reset();
+    newGame();
     closeSettings();
   });
 
@@ -1190,6 +1403,7 @@
 
   function openSettings() {
     if (state === "play") {
+      saveQuick();
       pausedFrom = state;
       state = "paused";
     }
@@ -1206,6 +1420,44 @@
 
   settingsBtn.addEventListener("click", openSettings);
   closeBtn.addEventListener("click", closeSettings);
+
+  document.getElementById("menuNew").addEventListener("click", newGame);
+  document.getElementById("menuContinue").addEventListener("click", continueGame);
+  document.getElementById("menuLoad").addEventListener("click", loadGame);
+  document.getElementById("menuSettings").addEventListener("click", openSettings);
+  document.getElementById("menuHelp").addEventListener("click", function () {
+    showInfo("Help",
+      "<h3>Menang</h3>" +
+      "<p>Kumpulkan skor target tiap level. Jangan sampai nyawa habis.</p>" +
+      "<h3>Kendali</h3>" +
+      "<p>Drag / panah A-D untuk gerakkan kucing. X atau tombol Dash untuk lompat kuas.</p>" +
+      "<h3>Bahaya</h3>" +
+      "<p>Paku bisa mengurangi poin, batalin combo, dan mengurangi nyawa. Shield atau form super bisa melindungi.</p>" +
+      "<h3>Kekuatan</h3>" +
+      "<p>Bintang memberi form super 8 detik: kebal paku, magnet, dan poin dobel. Shield blok sekali, nyawa menambah nyawa, double dobel poin.</p>" +
+      "<h3>Simpan</h3>" +
+      "<p>Continue memuat game terakhir. Load Game memuat checkpoint. New Game memulai dari nol dan menimpa save.</p>")
+  });
+  document.getElementById("menuCredits").addEventListener("click", function () {
+    showInfo("Credits",
+      "<h3>Kucing Oranye</h3>" +
+      "<p>Game mini pixel art: buru ikan, lalui level, hindari paku.</p>" +
+      "<p>Dibuat untuk Zen, dengan sayang.</p>" +
+      "<p>Versi home menu • kucing super & dash</p>")
+  });
+  document.getElementById("menuBtn").addEventListener("click", returnHome);
+  document.getElementById("closeInfo").addEventListener("click", closeInfo);
+  info.addEventListener("pointerdown", function (e) {
+    if (e.target === info) closeInfo();
+  });
+
+  showHome();
+
+  window.addEventListener("beforeunload", saveQuick);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) saveQuick();
+  });
+
   panel.addEventListener("pointerdown", function (e) {
     if (e.target === panel) closeSettings();
   });
