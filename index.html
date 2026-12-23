@@ -384,8 +384,12 @@
     else if (type === "double") effects.double = 8;
     else if (type === "shield") effects.shield = 6;
     else if (type === "nyawa") {
-      hearts = Math.min(3, hearts + 1);
-      floaters.push({ x: cat.x + cat.w / 2, y: cat.y, life: 1.0, max: 1.0, text: "NYAMAW +1", color: "#ff8fa3" });
+      if (hearts >= 3) {
+        floaters.push({ x: cat.x + cat.w / 2, y: cat.y, life: 1.0, max: 1.0, text: "NYAMAW Maks", color: "#ff8fa3" });
+      } else {
+        hearts++;
+        floaters.push({ x: cat.x + cat.w / 2, y: cat.y, life: 1.0, max: 1.0, text: "NYAMAW +1", color: "#ff8fa3" });
+      }
       beep(700, 0.1, "sine", 0.05);
     }
     beep(740, 0.08, "sine", 0.05);
