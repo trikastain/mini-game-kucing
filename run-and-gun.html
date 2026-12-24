@@ -125,19 +125,44 @@
     display: none;
     width: 100%;
     max-width: 900px;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
     gap: 10px;
-    padding: 4px 4px 0;
+    padding: 6px 4px 0;
+    touch-action: none;
   }
-  @media (pointer: coarse) {
+  @media (pointer: coarse), (max-width: 760px) {
     #touch { display: flex; }
   }
-  .pad, .actions { display: flex; gap: 8px; }
+  .stick {
+    width: 118px;
+    height: 118px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    border: 2px solid #4a4a60;
+    background: radial-gradient(circle, #34344b 0 55%, #22222f 56%);
+    position: relative;
+    touch-action: none;
+  }
+  #stickKnob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 48px;
+    height: 48px;
+    margin: -24px 0 0 -24px;
+    border-radius: 50%;
+    background: #e07b2f;
+    border: 2px solid #ffd166;
+    box-shadow: 0 4px 0 #7a3a16;
+    pointer-events: none;
+    transition: transform 0.06s linear;
+  }
+  .touch-actions { display: flex; gap: 10px; align-items: flex-end; }
   #touch button {
-    width: 64px;
-    height: 54px;
-    border-radius: 12px;
+    width: 74px;
+    height: 70px;
+    border-radius: 16px;
     border: 1px solid #4a4a60;
     background: #2b2b3a;
     color: #f7e9d7;
@@ -147,9 +172,17 @@
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
   }
-  #touch button:active { background: #3d3d58; }
+  #touch button.active { background: #4a3a58; transform: translateY(1px); }
   #tShoot { background: #8b3a4a; border-color: #c96b7a; }
+  #tShoot.active { background: #b44b5c; }
+  #tJump.active { background: #3d5a45; border-color: #7fbf8a; }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .stick { width: 96px; height: 96px; }
+    #stickKnob { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+    #touch button { width: 62px; height: 60px; font-size: 12px; }
+  }
   #bossBar {
     display: none;
     width: min(520px, 92%);
@@ -212,7 +245,7 @@
         <p id="ovText">Kucing oren bercape melawan kucing-kucing di kota. Lompat, tembak, jangan sampai kena.</p>
         <div class="keys">
           Keyboard: panah / A-D jalan, Z atau X tembak, K atau spasi lompat, P tahan.<br>
-          HP: tombol bawah untuk jalan, lompat, dan tembak.
+          HP: stir kiri buat jalan, JMP dan FIRE di kanan. Gamepad Bluetooth juga bisa.
         </div>
         <button id="ovBtn" type="button">MULAI</button>
       </div>
@@ -220,11 +253,10 @@
     <div id="rotateHint">Putar HP biar tampil lebih lebar, sayang.</div>
   </div>
   <div id="touch">
-    <div class="pad">
-      <button id="tLeft" type="button" aria-label="Kiri">◀</button>
-      <button id="tRight" type="button" aria-label="Kanan">▶</button>
+    <div id="stick" class="stick" aria-label="Stir gerak">
+      <div id="stickKnob"></div>
     </div>
-    <div class="actions">
+    <div class="touch-actions">
       <button id="tJump" type="button">JMP</button>
       <button id="tShoot" type="button">FIRE</button>
     </div>
@@ -265,6 +297,12 @@
   let frameCount = 0;
   let hurtFlash = 0;
   const keys = { left: false, right: false, shoot: false, jump: false };
+  let stickActive = false;
+  let stickId = null;
+  let stickDX = 0;
+  let stickDY = 0;
+  let padPrevJump = false;
+  let padWas = false;
 
   const player = {
     x: 80,
@@ -506,9 +544,16 @@
     player.shootCd = Math.max(0, player.shootCd - dt);
     player.jumpCd = Math.max(0, player.jumpCd - dt);
 
-    const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    let dir = 0;
+    let movePower = 1;
+    if (stickActive) {
+      dir = Math.abs(stickDX) > 10 ? Math.sign(stickDX) : 0;
+      movePower = clamp(Math.hypot(stickDX, stickDY) / 40, 0, 1);
+    } else {
+      dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    }
     if (dir !== 0) {
-      player.vx += dir * 380 * dt;
+      player.vx += dir * 380 * movePower * dt;
       player.facing = dir;
     } else {
       player.vx *= Math.exp(-9 * dt);
@@ -1062,11 +1107,22 @@
     if (!last) last = t;
     const dt = Math.min(0.05, (t - last) / 1000);
     last = t;
-    if (state === "play") update(dt);
-    else time += dt;
+    if (state === "play") {
+      pollGamepad();
+      update(dt);
+    } else time += dt;
     frameCount++;
     draw();
     requestAnimationFrame(loop);
+  }
+
+  function jumpCat() {
+    if (state !== "play" || !player.alive) return;
+    if (!player.onGround || player.jumpCd > 0) return;
+    player.vy = -355;
+    player.onGround = false;
+    player.jumpCd = 0.14;
+    beep(380, 0.07, "sine", 0.02);
   }
 
   function bindHold(el, on, off) {
@@ -1076,10 +1132,12 @@
       if (el.setPointerCapture) {
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
       }
+      el.classList.add("active");
       on();
     };
     const end = function (e) {
       e.preventDefault();
+      el.classList.remove("active");
       off();
     };
     el.addEventListener("pointerdown", start);
@@ -1089,33 +1147,128 @@
     el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   }
 
-  bindHold(document.getElementById("tLeft"), function () { keys.left = true; }, function () { keys.left = false; });
-  bindHold(document.getElementById("tRight"), function () { keys.right = true; }, function () { keys.right = false; });
   bindHold(document.getElementById("tShoot"), function () { keys.shoot = true; }, function () { keys.shoot = false; });
 
-  document.getElementById("tJump").addEventListener("pointerdown", function (e) {
+  const jumpBtn = document.getElementById("tJump");
+  jumpBtn.addEventListener("pointerdown", function (e) {
     e.preventDefault();
     audioInit();
-    if (state === "play" && player.onGround && player.jumpCd <= 0) {
-      player.vy = -355;
-      player.onGround = false;
-      player.jumpCd = 0.14;
-      beep(380, 0.07, "sine", 0.02);
+    jumpBtn.classList.add("active");
+    jumpCat();
+  });
+  jumpBtn.addEventListener("pointerup", function (e) {
+    e.preventDefault();
+    jumpBtn.classList.remove("active");
+  });
+  jumpBtn.addEventListener("pointercancel", function (e) {
+    e.preventDefault();
+    jumpBtn.classList.remove("active");
+  });
+  jumpBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  const stick = document.getElementById("stick");
+  const knob = document.getElementById("stickKnob");
+
+  function stickMove(e) {
+    const r = stick.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const max = r.width * 0.32;
+    const len = Math.hypot(dx, dy) || 1;
+    if (len > max) {
+      dx = dx / len * max;
+      dy = dy / len * max;
+    }
+    stickDX = dx;
+    stickDY = dy;
+    knob.style.transform = "translate(" + Math.round(dx) + "px," + Math.round(dy) + "px)";
+  }
+
+  function stickStart(e) {
+    e.preventDefault();
+    audioInit();
+    stickActive = true;
+    stickId = e.pointerId;
+    try { stick.setPointerCapture(e.pointerId); } catch (err) {}
+    stickMove(e);
+  }
+
+  function stickEnd(e) {
+    if (e && e.pointerId !== undefined && e.pointerId !== stickId) return;
+    stickActive = false;
+    stickId = null;
+    stickDX = 0;
+    stickDY = 0;
+    knob.style.transform = "translate(0px,0px)";
+  }
+
+  stick.addEventListener("pointerdown", stickStart);
+  stick.addEventListener("pointermove", function (e) {
+    if (e.pointerId === stickId) {
+      e.preventDefault();
+      stickMove(e);
     }
   });
+  stick.addEventListener("pointerup", stickEnd);
+  stick.addEventListener("pointercancel", stickEnd);
+  stick.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
-  document.getElementById("tJump").addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  window.addEventListener("blur", function () {
+    stickActive = false;
+    stickId = null;
+    stickDX = 0;
+    stickDY = 0;
+    knob.style.transform = "translate(0px,0px)";
+  });
+
+  function pollGamepad() {
+    if (!navigator.getGamepads) return;
+    let gp = null;
+    try {
+      const pads = navigator.getGamepads();
+      for (let i = 0; i < pads.length; i++) {
+        if (pads[i] && pads[i].connected) {
+          gp = pads[i];
+          break;
+        }
+      }
+    } catch (err) {}
+    if (!gp) {
+      if (padWas) {
+        keys.left = false;
+        keys.right = false;
+        keys.shoot = false;
+      }
+      padPrevJump = false;
+      padWas = false;
+      return;
+    }
+    padWas = true;
+    const ax = gp.axes[0] || 0;
+    if (Math.abs(ax) > 0.25) {
+      keys.left = ax < -0.35;
+      keys.right = ax > 0.35;
+    } else if (Math.abs(ax) < 0.15) {
+      keys.left = false;
+      keys.right = false;
+    }
+    if (gp.buttons[14] && gp.buttons[14].pressed) keys.left = true;
+    if (gp.buttons[15] && gp.buttons[15].pressed) keys.right = true;
+    keys.shoot = !!(gp.buttons[2] && gp.buttons[2].pressed) ||
+      !!(gp.buttons[7] && gp.buttons[7].pressed) ||
+      !!(gp.buttons[5] && gp.buttons[5].pressed);
+    const jumpPressed = !!(gp.buttons[0] && gp.buttons[0].pressed);
+    if (jumpPressed && !padPrevJump) jumpCat();
+    padPrevJump = jumpPressed;
+  }
 
   window.addEventListener("keydown", function (e) {
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
     if (e.key === " " || e.key === "k" || e.key === "K") {
-      if (state === "play" && player.onGround && player.jumpCd <= 0) {
-        player.vy = -355;
-        player.onGround = false;
-        player.jumpCd = 0.14;
-        beep(380, 0.07, "sine", 0.02);
-      }
+      jumpCat();
       e.preventDefault();
     }
     if (e.key === "z" || e.key === "Z" || e.key === "x" || e.key === "X") keys.shoot = true;
@@ -1155,11 +1308,12 @@
 
   function resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    const touchVisible = window.matchMedia("(pointer: coarse), (max-width: 760px)").matches;
     const hudH = 34;
-    const touchH = coarse ? 78 : 0;
+    const touchH = touchVisible ? 132 : 0;
+    const chrome = touchVisible ? 10 : 70;
     const maxW = Math.max(240, window.innerWidth - 20);
-    const maxH = Math.max(160, window.innerHeight - hudH - touchH - 70);
+    const maxH = Math.max(160, window.innerHeight - hudH - touchH - chrome);
     let w = maxW;
     let h = w * H / W;
     if (h > maxH) {
@@ -1205,6 +1359,7 @@
     },
     forceBoss: spawnBoss,
     step: update,
+    poll: pollGamepad,
     debug: function () {
       return {
         state: state, boss: boss, px: player.x,
