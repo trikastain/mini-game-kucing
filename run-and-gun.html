@@ -1215,6 +1215,12 @@
   stick.addEventListener("pointercancel", stickEnd);
   stick.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
+  window.addEventListener("pointerup", function (e) {
+    if (stickActive && e.pointerId === stickId) stickEnd(e);
+  });
+  window.addEventListener("pointercancel", function (e) {
+    if (stickActive && e.pointerId === stickId) stickEnd(e);
+  });
   window.addEventListener("blur", function () {
     stickActive = false;
     stickId = null;
