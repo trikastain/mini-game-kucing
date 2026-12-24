@@ -97,8 +97,23 @@
     z-index: 8;
     padding: 16px;
   }
+  #home { background: rgba(12, 12, 20, 0.15); pointer-events: none; }
   #home.hidden, #info.hidden { display: none; }
-  #home .panel, #info .panel {
+  #home .panel {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(340px, 92vw);
+    max-height: 52vh;
+    overflow: auto;
+    pointer-events: auto;
+    background: #23233a;
+    border: 1px solid #3a3a4a;
+    border-radius: 10px;
+    padding: 12px;
+  }
+  #info .panel {
     width: min(340px, 88vw);
     max-height: 88vh;
     overflow: auto;
@@ -107,17 +122,17 @@
   .brand { text-align: center; font-size: 20px; color: #ffd166; letter-spacing: 1px; }
   .tag { text-align: center; font-size: 12px; color: #f5e6d0; opacity: 0.8; }
   .home-cat { display: flex; justify-content: center; margin: 0 auto 2px; cursor: pointer; }
-  .home-cat svg { width: 112px; height: 112px; display: block; }
-  .menu { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+  .home-cat svg { width: 72px; height: 72px; display: block; }
+  .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
   .menu button {
     background: #33334a;
     color: #f5e6d0;
     border: 1px solid #4a4a60;
     border-radius: 8px;
-    padding: 12px;
+    padding: 8px 6px;
     font: inherit;
-    font-size: 14px;
-    text-align: left;
+    font-size: 12px;
+    text-align: center;
   }
   .menu button:hover { background: #3d3d58; }
   .menu button.primary { background: #e07b2f; border-color: #f29a4a; color: #1b1b22; font-weight: bold; }
@@ -141,7 +156,7 @@
   <div id="home" role="dialog" aria-label="Menu utama">
     <div class="panel">
       <div class="brand">KUCING ORANYE</div>
-      <div class="tag">klik kucing untuk mulai • geser saat bermain</div>
+      <div class="tag">geser kucing di bawah • klik untuk mulai</div>
       <div class="home-cat" id="homeCat">
         <svg viewBox="0 0 120 120" width="112" height="112" role="img" aria-label="Kucing orange bercaped">
           <path d="M35 82 L22 112 H98 L85 82 Z" fill="#e6455c"/>
@@ -1203,7 +1218,7 @@
     }
 
     if (state === "start") {
-      drawCat(true, -50);
+      drawCat(true);
       const pulse = 0.5 + 0.5 * Math.sin(time * 4);
       ctx.strokeStyle = "rgba(255, 209, 102, " + (0.35 + 0.35 * pulse) + ")";
       ctx.lineWidth = 3;
