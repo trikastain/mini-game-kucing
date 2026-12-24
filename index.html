@@ -1302,9 +1302,15 @@
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
   });
 
+  function touchPoint(e) {
+    const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    return t ? { x: t.clientX, y: t.clientY } : { x: e.clientX, y: e.clientY };
+  }
+
   function pointerXToCat(e) {
     const r = canvas.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width * W;
+    const pt = touchPoint(e);
+    const px = (pt.x - r.left) / r.width * W;
     cat.x = Math.max(0, Math.min(W - cat.w, px - cat.w / 2));
   }
 
@@ -1323,10 +1329,9 @@
   });
 
   canvas.addEventListener("touchstart", function (e) {
-    if (state === "play") {
-      e.preventDefault();
-      pointerXToCat(e);
-    }
+    e.preventDefault();
+    if (state === "start") newGame();
+    if (state === "play") pointerXToCat(e);
   }, { passive: false });
 
   canvas.addEventListener("touchmove", function (e) {
