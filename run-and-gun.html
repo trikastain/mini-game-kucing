@@ -337,7 +337,24 @@
   ];
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const rects = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  const box = (o) => o.r !== undefined
+    ? { x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 }
+    : { x: o.x, y: o.y, w: o.w, h: o.h };
+  const rects = (a, b) => {
+    const A = box(a), B = box(b);
+    return A.x < B.x + B.w && A.x + A.w > B.x && A.y < B.y + B.h && A.y + A.h > B.y;
+  };
+  const hitMoving = (b, e) => {
+    const sx = b.px !== undefined ? b.px : b.x;
+    const sy = b.py !== undefined ? b.py : b.y;
+    const dx = b.x - sx, dy = b.y - sy;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 3));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      if (rects({ x: sx + dx * t, y: sy + dy * t, r: b.r }, e)) return true;
+    }
+    return false;
+  };
 
   function loadBest() {
     try {
@@ -612,7 +629,7 @@
         vx: player.facing * 520,
         vy: 0,
         r: 4,
-        dmg: 1
+        dmg: 2
       });
       player.shootCd = 0.14;
       muzzle = 0.07;
@@ -643,6 +660,8 @@
 
     // bullets
     for (const b of bullets) {
+      b.px = b.x;
+      b.py = b.y;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
     }
@@ -730,6 +749,8 @@
 
     // enemy bullets
     for (const b of eBullets) {
+      b.px = b.x;
+      b.py = b.y;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
     }
@@ -739,14 +760,25 @@
     for (const b of bullets) {
       for (const e of enemies) {
         if (e.dead) continue;
-        if (rects(b, e)) {
+        if (hitMoving(b, e)) {
           e.hp -= b.dmg;
           e.flash = 0.12;
           b.dead = true;
           addParticles(b.x, b.y, 4, "#ffd166");
-          if (e.type === "boss") shake = Math.max(shake, 4);
           if (e.hp <= 0) killEnemy(e);
           break;
+        }
+      }
+      if (boss && !boss.dead && hitMoving(b, boss)) {
+        boss.hp -= b.dmg;
+        boss.flash = 0.12;
+        b.dead = true;
+        addParticles(b.x, b.y, 4, "#ffd166");
+        shake = Math.max(shake, 4);
+        if (boss.hp <= 0 && !bossDefeated) {
+          bossDefeated = true;
+          killEnemy(boss);
+          winTimer = 1.2;
         }
       }
     }
@@ -754,7 +786,7 @@
 
     // enemy bullets vs player
     for (const b of eBullets) {
-      if (rects(b, player)) {
+      if (hitMoving(b, player)) {
         hurtPlayer(1, b.x);
         b.dead = true;
       }
